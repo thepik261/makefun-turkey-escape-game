@@ -1,0 +1,32 @@
+/* Turkey Run — page chrome. Warm autumn palette, centred canvas. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #2b1a12; }
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  color: #f6e3c2;
+}
+#wrap { width: min(960px, 96vw); }
+#game {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 4px solid #7a4a21;
+  border-radius: 12px;
+  background: #f7c873;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+#help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #d9b98a;
+}
+#help b { color: #ffd98a; }
