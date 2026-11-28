@@ -1,10 +1,12 @@
-// Turkey Run — the world: spawning hazards and treats, moving them, and
-// deciding what Tom runs into. Hazards: fences, hay bales, puddles, falling
-// carving knives and (in the kitchen) the oven. Treats: corn and pie.
-// A seeded RNG keeps screenshot runs deterministic.
+// Feathered Fugitive — the road ahead: spawning, scenery, stages.
+// One job: own every entity on the ground and in the sky, decide what
+// appears next from the stage table, and move the world past the turkey.
+
+import { GROUND_Y, GOAL_DISTANCE, stageFor } from './config.js';
+
 export function mulberry32(seed) {
   let a = seed >>> 0;
-  return function () {
+  return function random() {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -13,134 +15,120 @@ export function mulberry32(seed) {
   };
 }
 
-export function makeWorld(seed) {
-  return {
-    rng: mulberry32(seed),
-    obstacles: [],
-    pickups: [],
-    knives: [],
-    spawnIn: 1.1,
-    knifeIn: 2.2,
-    nextId: 1,
-  };
-}
+export class World {
+  constructor(seed = 20261128) {
+    this.random = mulberry32(seed);
+    this.entities = []; // {kind, x, y, w, h, ...}
+    this.clouds = [];
+    this.trees = [];
+    this.barns = [];
+    this.nextSpawnX = 700;
+    this.gateSpawned = false;
+    this.distance = 0;
+    for (let i = 0; i < 6; i++) {
+      this.clouds.push({ x: this.random() * 1000, y: 30 + this.random() * 90, s: 0.7 + this.random() * 0.8, v: 6 + this.random() * 10 });
+    }
+    for (let i = 0; i < 14; i++) {
+      this.trees.push({ x: this.random() * 1200, s: 0.8 + this.random() * 0.9, tint: ['#c96a1e', '#d88a2a', '#b8521a'][i % 3] });
+    }
+    this.barns.push({ x: 420 });
+    this.barns.push({ x: 1500 });
+  }
 
-function pickHazard(rng, distance) {
-  const kitchen = distance >= 700;
-  const roll = rng();
-  if (kitchen && roll < 0.22) return 'oven';
-  if (roll < 0.42) return 'fence';
-  if (roll < 0.62) return 'hay';
-  if (roll < 0.80) return 'puddle';
-  if (kitchen) return 'oven';
-  return 'fence';
-}
+  reset(seed) {
+    const fresh = new World(seed);
+    this.random = fresh.random;
+    this.entities = fresh.entities;
+    this.clouds = fresh.clouds;
+    this.trees = fresh.trees;
+    this.barns = fresh.barns;
+    this.nextSpawnX = fresh.nextSpawnX;
+    this.gateSpawned = false;
+    this.distance = 0;
+  }
 
-const HAZARD_SIZE = {
-  fence: { w: 66, h: 58 },
-  hay: { w: 74, h: 64 },
-  puddle: { w: 84, h: 12 },
-  oven: { w: 96, h: 108 },
-};
+  spawnAhead() {
+    const stage = stageFor(this.distance);
+    const r = this.random;
+    const x = this.nextSpawnX;
+    const roll = r();
 
-export function updateWorld(world, dt, distance, speed, groundY) {
-  // Spawn hazards ahead of the screen, spaced by speed so gaps stay fair.
-  world.spawnIn -= dt;
-  if (world.spawnIn <= 0) {
-    const kind = pickHazard(world.rng, distance);
-    const size = HAZARD_SIZE[kind];
-    const y = kind === 'oven' ? groundY : groundY;
-    world.obstacles.push({
-      id: world.nextId++,
-      kind,
-      x: 1020,
-      y,
-      w: size.w,
-      h: size.h,
-      passed: false,
-    });
-    const gap = 0.72 + world.rng() * 0.55 - Math.min(0.22, distance / 6000);
-    world.spawnIn = Math.max(0.55, gap);
-    // Corn trail over / around the hazard, pie rarely.
-    if (world.rng() < 0.75) {
-      const n = 3;
+    if (!this.gateSpawned && this.distance > GOAL_DISTANCE - 120) {
+      this.entities.push({ kind: 'gate', x: x + 240, y: GROUND_Y, w: 116, h: 132 });
+      this.gateSpawned = true;
+      this.nextSpawnX = x + 700;
+      return;
+    }
+
+    if (roll < stage.hayChance) {
+      this.entities.push({ kind: 'hay', x, y: GROUND_Y, w: 92, h: 56 });
+      if (r() < 0.5) this.entities.push({ kind: 'corn', x: x + 110, y: GROUND_Y - 46, golden: r() < 0.12 });
+    } else if (roll < stage.hayChance + 0.34) {
+      const hazard = stage.hazards[Math.floor(r() * stage.hazards.length)];
+      if (hazard === 'fence') {
+        this.entities.push({ kind: 'fence', x, y: GROUND_Y, w: 52, h: 58 });
+        if (r() < 0.4) this.entities.push({ kind: 'fence', x: x + 96, y: GROUND_Y, w: 52, h: 58 });
+      } else {
+        this.entities.push({ kind: 'oven', x, y: GROUND_Y, w: 68, h: 84 });
+      }
+      if (r() < stage.cornChance) {
+        this.entities.push({ kind: 'corn', x: x - 90, y: GROUND_Y - 46, golden: r() < 0.12 });
+      }
+    } else if (roll < stage.hayChance + 0.34 + stage.cornChance) {
+      const n = 1 + Math.floor(r() * 3);
       for (let i = 0; i < n; i++) {
-        world.pickups.push({
-          id: world.nextId++,
+        const high = r() < 0.35;
+        this.entities.push({
           kind: 'corn',
-          x: 1020 + i * 44,
-          y: groundY - (kind === 'hay' || kind === 'oven' ? 132 : 74),
-          r: 13,
-          got: false,
+          x: x + i * 64,
+          y: high ? GROUND_Y - 130 : GROUND_Y - 46,
+          golden: r() < 0.12,
         });
       }
-    }
-    if (world.rng() < 0.14) {
-      world.pickups.push({
-        id: world.nextId++,
-        kind: 'pie',
-        x: 1020 + 130,
-        y: groundY - 150,
-        r: 18,
-        got: false,
-      });
-    }
-  }
-
-  // Falling carving knives from above, telegraphed by their shadow.
-  world.knifeIn -= dt;
-  if (world.knifeIn <= 0 && distance > 60) {
-    world.knives.push({
-      id: world.nextId++,
-      x: 420 + world.rng() * 480,
-      y: -60,
-      vy: 520 + world.rng() * 160 + distance * 0.12,
-      angle: (world.rng() - 0.5) * 0.9,
-      stuck: false,
-      stuckT: 0,
-    });
-    world.knifeIn = Math.max(1.1, 2.6 - distance / 900 + world.rng() * 0.8);
-  }
-
-  const dx = speed * dt;
-  for (const o of world.obstacles) o.x -= dx;
-  for (const p of world.pickups) p.x -= dx;
-  for (const k of world.knives) {
-    if (!k.stuck) {
-      k.y += k.vy * dt;
-      if (k.y >= groundY - 30) {
-        k.y = groundY - 30;
-        k.stuck = true;
-      }
     } else {
-      k.stuckT += dt;
-      k.x -= dx * 0.6;
+      // A breather stretch: a lone corn or two, nothing to jump.
+      this.entities.push({ kind: 'corn', x, y: GROUND_Y - 46, golden: r() < 0.2 });
     }
+
+    const gap = stage.spawnGap[0] + r() * (stage.spawnGap[1] - stage.spawnGap[0]);
+    this.nextSpawnX = x + gap;
   }
-  world.obstacles = world.obstacles.filter((o) => o.x > -160);
-  world.pickups = world.pickups.filter((p) => p.x > -60 && !p.got);
-  world.knives = world.knives.filter((k) => k.x > -80 && k.stuckT < 2.4);
-}
 
-export function turkeyHitsObstacle(turkey, o) {
-  // Shrink the boxes a touch: near misses should feel fair, not cheap.
-  const shrinkX = 8;
-  const shrinkY = o.kind === 'puddle' ? 2 : 6;
-  return (
-    turkey.x + turkey.w - shrinkX > o.x &&
-    turkey.x + shrinkX < o.x + o.w &&
-    turkey.y + turkey.h - shrinkY > o.y - o.h &&
-    turkey.y < o.y
-  );
-}
+  update(dt, speed, distance) {
+    this.distance = distance;
+    const dx = speed * dt;
+    for (const e of this.entities) e.x -= dx;
+    for (const k of this.entities) {
+      if (k.kind === 'knife') {
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+        k.vy += 900 * dt;
+        k.rot += k.spin * dt;
+      }
+    }
+    this.entities = this.entities.filter((e) => e.x > -220);
+    for (const c of this.clouds) {
+      c.x -= (c.v + speed * 0.02) * dt;
+      if (c.x < -90) { c.x = 1000; c.y = 30 + this.random() * 90; }
+    }
+    for (const t of this.trees) {
+      t.x -= speed * 0.35 * dt;
+      if (t.x < -80) { t.x = 1000 + this.random() * 120; t.s = 0.8 + this.random() * 0.9; }
+    }
+    for (const b of this.barns) {
+      b.x -= speed * 0.18 * dt;
+      if (b.x < -220) b.x = 1400 + this.random() * 300;
+    }
+    while (this.nextSpawnX < 1100) this.spawnAhead();
+  }
 
-export function turkeyHitsKnife(turkey, k) {
-  const kw = 34;
-  const kh = 64;
-  return (
-    turkey.x + turkey.w - 10 > k.x - kw / 2 &&
-    turkey.x + 10 < k.x + kw / 2 &&
-    turkey.y + turkey.h - 6 > k.y - kh / 2 &&
-    turkey.y < k.y + kh / 2
-  );
+  throwKnife(fromX, fromY, targetX, targetY) {
+    const flight = 0.85;
+    const vx = (targetX - fromX) / flight;
+    const vy = (targetY - fromY - 0.5 * 900 * flight * flight) / flight;
+    this.entities.push({
+      kind: 'knife', x: fromX, y: fromY, w: 40, h: 12,
+      vx, vy, rot: 0, spin: 9,
+    });
+  }
 }

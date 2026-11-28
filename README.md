@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/turkey-run-game-01/thepik261/makefun-turkey-escape-game/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 [![reward](https://make.fun/badge/turkey-run-game-01/thepik261/makefun-turkey-escape-game/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 
-Turkey Run — The Great Thanksgiving Escape: Tom the turkey outruns Farmer Gus through the farmyard, the barn and the kitchen, dodging fences, hay bales, falling carving knives and the hot oven to reach freedom 1000 m away.
+**Feathered Fugitive** — a complete turkey escape game. Thanksgiving is coming and you are the main course: outrun the farmer, dodge his carving knives, leap the ovens, hide in the haystacks, and reach the forest gate 1000 m away. Dash with stamina, collect corn, survive four stages from the farmyard to the forest edge, and escape — or get caught and try again.
 
 ## Run it
 
@@ -12,7 +12,7 @@ Turkey Run — The Great Thanksgiving Escape: Tom the turkey outruns Farmer Gus 
 node serve.ts
 ```
 
-Then open http://localhost:8080 — Space / ↑ / Click to jump (twice for a double-jump), ↓ to duck and hide in the hay, P to pause, M to mute, R to restart.
+Then open http://127.0.0.1:8080 in a desktop browser. No network requests, no files outside `game/`: the art is drawn on canvas and the sounds and music are synthesized with WebAudio.
 
 ---
 
